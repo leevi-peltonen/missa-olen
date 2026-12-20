@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Missä olen?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Black&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.css">
+<style>
+:root{--red:#d7263d;--red2:#a3162a;--ink:#16130f;--paper:#fbf7f0;--sea:#123c5a;--sun:#ffc145}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#111;color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow:hidden}
+button,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 18px;font-weight:600}
+button:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--sun);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+h1,h2{font-family:"Archivo Black",Archivo,sans-serif;line-height:1.05;margin:0;font-weight:400}
+
+#bar{position:fixed;inset:0 0 auto 0;height:56px;display:flex;align-items:center;gap:20px;padding:0 16px;background:var(--red);color:#fff;z-index:20}
+#bar .logo{font-family:"Archivo Black",sans-serif;font-size:20px;margin-right:auto}
+#bar span{font-weight:600;white-space:nowrap}
+#bar #hudTime{font-variant-numeric:tabular-nums}
+#bar #hudTime.low{color:var(--sun)}
+
+#stage{position:fixed;inset:56px 0 0 0;background:#111}
+#pano,#flat{position:absolute;inset:0}
+#flat{display:grid;place-items:center;overflow:hidden;cursor:grab;touch-action:none}
+#flat:active{cursor:grabbing}
+#flat img{max-width:100%;max-height:100%;transform-origin:center;user-select:none;-webkit-user-drag:none}
+#zoom{position:absolute;left:16px;top:16px;display:flex;flex-direction:column;gap:6px;z-index:5}
+#zoom button{width:44px;padding:0;background:#fff;font-size:22px}
+#loading{position:absolute;inset:0;display:none;place-items:center;background:var(--sea);color:#fff;z-index:8;text-align:center;padding:24px}
+#loading.on{display:grid}
+#loading .spin{width:56px;height:56px;margin:0 auto 16px;border-radius:50%;border:6px solid rgba(255,255,255,.25);border-top-color:var(--sun);animation:spin 1s linear infinite}
+#loading p{margin:0;font-size:18px}
+#loading button{margin-top:16px;background:var(--sun)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+#moves{position:absolute;left:16px;bottom:44px;display:flex;gap:8px;z-index:6;flex-wrap:wrap}
+#moves button{background:rgba(255,255,255,.92)}
+#credit{position:absolute;left:16px;bottom:10px;margin:0;color:#fff;font-size:13px;text-shadow:0 1px 3px #000;z-index:6}
+#credit a{color:#fff}
+
+#guessBox{position:absolute;right:16px;bottom:16px;width:340px;display:flex;flex-direction:column;gap:8px;z-index:10;transition:width .2s ease}
+#map{height:230px;border-radius:12px;border:3px solid #fff;box-shadow:0 6px 24px rgba(0,0,0,.45);transition:height .2s ease}
+#guessBtn{background:var(--red);color:#fff;font-size:18px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#guessBtn:not(:disabled):hover{background:var(--red2)}
+#guessBtn:disabled{opacity:1;background:#7d736c}
+#mapToggle{display:none}
+@media (hover:hover) and (min-width:701px){
+  #guessBox:hover,#guessBox.big{width:min(640px,calc(100vw - 32px))}
+  #guessBox:hover #map,#guessBox.big #map{height:min(460px,calc(100vh - 200px))}
+}
+
+.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.pin.guess{background:var(--ink)}
+.pin.real{background:var(--red)}
+
+.screen{position:fixed;inset:0;z-index:30;display:none;overflow:auto}
+.screen.on{display:block}
+
+#startScreen{background:var(--red);color:#fff}
+.start{max-width:1180px;margin:0 auto;padding:40px 20px 56px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:center;min-height:100%}
+.start h1{font-size:clamp(44px,7vw,84px)}
+.start .lead{font-size:18px;max-width:34em;margin:16px 0 28px}
+.start svg{width:100%;height:auto;display:block}
+.field{margin:0 0 18px;border:0;padding:0}
+.field legend{font-weight:800;margin-bottom:8px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.modes label{display:block;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);border-radius:12px;padding:12px;cursor:pointer}
+.modes label:has(input:checked){background:#fff;color:var(--ink);border-color:#fff}
+.modes input{position:absolute;opacity:0}
+.modes b{display:block;font-size:18px}
+.modes small{font-size:13px;opacity:.85}
+.row{display:flex;gap:16px;flex-wrap:wrap}
+.row label{display:flex;flex-direction:column;gap:4px;font-weight:800;border-radius:10px}
+.row select{min-height:44px;font-size:16px;border-radius:10px;border:0;padding:0 12px;background:#fff;color:var(--ink)}
+.check{display:flex!important;flex-direction:row!important;align-items:center;gap:10px!important;align-self:end;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--ink)}
+#startBtn{margin-top:22px;background:var(--ink);color:#fff;font-size:20px;min-height:56px;padding:0 34px}
+#best{margin-top:16px;font-size:15px;opacity:.9}
+.small{font-size:13px;opacity:.85;margin-top:22px}
+.small a{color:#fff}
+
+#resultScreen{background:var(--paper)}
+.result{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);min-height:100%}
+#rmap{min-height:60vh;height:100%}
+.panel{padding:32px 28px;display:flex;flex-direction:column;gap:14px}
+.panel .k{font-weight:600;color:#6b6259;margin:0}
+.panel h2{font-size:clamp(36px,5vw,52px)}
+.pts{font-size:22px;font-weight:800;margin:0}
+.bar{height:14px;border-radius:7px;background:#e8dfd2;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);border-radius:7px}
+#rPlace{font-size:18px;margin:0}
+#rCredit{font-size:13px;color:#6b6259;margin:0}
+#rCredit a,#rPlace a{color:var(--sea)}
+.panel .next{background:var(--red);color:#fff;font-size:18px;min-height:52px;margin-top:auto}
+
+#endScreen{background:var(--sea);color:#fff}
+.end{max-width:860px;margin:0 auto;padding:48px 20px 64px}
+.end h1{font-size:clamp(40px,6vw,64px);margin:8px 0 6px}
+.end .big{font-size:clamp(28px,4vw,40px);font-weight:800;color:var(--sun);margin:0 0 28px}
+.rounds{list-style:none;margin:0 0 28px;padding:0;display:grid;gap:12px}
+.rounds li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:rgba(255,255,255,.08);border-radius:12px;padding:12px 14px}
+.rounds .n{font-family:"Archivo Black",sans-serif;font-size:22px;grid-row:span 2}
+.rounds .p{font-weight:800}
+.rounds .bar{grid-column:2/4;background:rgba(255,255,255,.18);height:10px}
+.rounds .bar i{background:var(--sun)}
+.end button{background:var(--sun);color:var(--ink);font-size:18px;min-height:52px}
+
+.duel{margin-top:30px;padding-top:24px;border-top:2px solid rgba(255,255,255,.35)}
+.duel h2{font-size:28px}
+.duel p{margin:8px 0 14px;max-width:34em}
+.duel .row{align-items:end;margin-bottom:12px}
+.duel button{background:#fff;color:var(--ink)}
+.duel .or{align-self:center;font-weight:600;padding-top:22px}
+.row input:not([type=checkbox]){min-height:44px;font-size:16px;border-radius:10px;border:0;padding:0 12px;background:#fff;color:var(--ink);width:12em}
+#codeIn{width:6.5em;text-transform:uppercase;letter-spacing:.15em;font-weight:800}
+#mpMsg:empty{display:none}
+#mpMsg{display:inline-block;background:var(--ink);color:#fff;font-weight:600;padding:8px 12px;border-radius:10px}
+
+#lobbyScreen{background:var(--sea);color:#fff}
+.lobby{max-width:760px;margin:0 auto;padding:64px 20px;text-align:center}
+.lobby h1{font-size:clamp(34px,5vw,52px);margin:6px 0}
+.lobby .code{font-family:"Archivo Black",sans-serif;font-size:clamp(56px,13vw,120px);letter-spacing:.12em;line-height:1.1;margin:10px 0 14px;color:var(--sun)}
+#lRole{font-weight:600;margin:0}
+#lStatus{font-size:20px;font-weight:600;margin:22px 0 4px}
+#lSettings{opacity:.85;margin:0}
+.lobby button,.end .row button{background:var(--sun);color:var(--ink);font-size:18px;min-height:52px}
+.lobby .row,.end .row{display:flex;gap:12px;flex-wrap:wrap}
+.lobby .row{justify-content:center;margin-top:26px}
+button.ghost{background:transparent!important;color:#fff!important;border:2px solid rgba(255,255,255,.55)}
+
+#wait{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:none;background:var(--ink);color:#fff;border-radius:12px;padding:10px 18px;z-index:12;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:calc(100% - 32px);text-align:center}
+#wait.on{display:block}
+#wait p{margin:0}
+#toast{position:fixed;left:50%;top:68px;transform:translateX(-50%);display:none;background:var(--sun);color:var(--ink);font-weight:800;border-radius:12px;padding:10px 18px;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:calc(100% - 32px);text-align:center}
+#toast.on{display:block}
+.pin.opp{background:#1f78c1}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vs[hidden]{display:none}
+.vs div{background:#efe6d8;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.vs div.win{box-shadow:inset 0 0 0 3px var(--red)}
+.vs strong{font-size:20px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.dot.guess{background:var(--ink)}.dot.opp{background:#1f78c1}
+
+@media (max-width:900px){
+  .start{grid-template-columns:minmax(0,1fr)}
+  .start .art{order:-1;max-width:420px}
+  .result{grid-template-columns:minmax(0,1fr)}
+  #rmap{height:50vh;min-height:300px}
+}
+@media (max-width:700px){
+  #bar{gap:12px;font-size:14px}
+  #bar .logo{font-size:17px}
+  .modes{grid-template-columns:minmax(0,1fr)}
+  #guessBox{left:8px;right:8px;bottom:8px;width:auto;transform:translateY(calc(100% + 24px));transition:transform .25s ease}
+  #guessBox.open{transform:none}
+  #map{height:52vh}
+  #mapToggle{display:block;position:absolute;right:12px;top:12px;z-index:11;background:var(--red);color:#fff}
+  #moves{bottom:40px;left:8px}
+  #credit{left:8px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:3s!important}}
+</style>
+</head>
+<body>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<header id="bar">
+  <span class="logo">Missä olen?</span>
+  <span id="hudRound"></span>
+  <span id="hudScore"></span>
+  <span id="hudTime"></span>
+</header>
+
+<main id="stage">
+  <div id="pano"></div>
+  <div id="flat"><img id="flatImg" alt="Kuva arvattavasta paikasta" draggable="false"></div>
+  <div id="zoom"><button id="zIn" aria-label="Lähennä">+</button><button id="zOut" aria-label="Loitonna">−</button></div>
+  <div id="loading"><div><div class="spin"></div><p id="loadMsg">Etsitään paikkaa…</p><button id="retryBtn" hidden>Yritä uudelleen</button></div></div>
+  <div id="moves">
+    <button id="backBtn" title="Edellinen kuva samalta reitiltä">◀ Taakse</button>
+    <button id="homeBtn" title="Palaa aloituskuvaan">Alkuun</button>
+    <button id="fwdBtn" title="Seuraava kuva samalta reitiltä">Eteen ▶</button>
+  </div>
+  <p id="credit">Kuvat: <a href="https://panoramax.fr/" target="_blank" rel="noopener">Panoramax</a>-kuvaajat, CC BY-SA 4.0</p>
+  <div id="wait" role="status"><p id="waitMsg"></p></div>
+  <button id="mapToggle">Kartta</button>
+  <section id="guessBox" aria-label="Arvauskartta">
+    <div id="map"></div>
+    <button id="guessBtn" disabled>Klikkaa karttaa</button>
+  </section>
+</main>
+
+<section id="startScreen" class="screen on">
+  <div class="start">
+    <div>
+      <h1>Missä olen?</h1>
+      <p class="lead">Saat kuvan jostain päin maailmaa. Katsele ympärillesi, etsi vihjeitä kylteistä, kasvillisuudesta ja liikenteestä, ja merkitse kartalle, missä luulet kuvan olevan. Mitä lähemmäs osut, sitä enemmän pisteitä.</p>
+      <fieldset class="field">
+        <legend>Alue</legend>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="world" checked><b>Maailma</b><small>Kaikki mantereet</small></label>
+          <label><input type="radio" name="mode" value="europe"><b>Eurooppa</b><small>Ja lähialueet</small></label>
+          <label><input type="radio" name="mode" value="finland"><b>Suomi</b><small>Kotimaan kierros</small></label>
+        </div>
+      </fieldset>
+      <div class="row">
+        <label>Kierroksia
+          <select id="roundsSel"><option>3</option><option selected>5</option><option>10</option></select>
+        </label>
+        <label>Aikaraja
+          <select id="timeSel"><option value="0" selected>Ei aikarajaa</option><option value="60">60 s</option><option value="120">2 min</option><option value="180">3 min</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="moveChk" checked> Saa liikkua</label>
+      </div>
+      <button id="startBtn">Aloita peli</button>
+      <p id="best"></p>
+      <div class="duel">
+        <h2>1 vs 1 kaveria vastaan</h2>
+        <p>Toinen luo pelin ja kertoo huonekoodin, toinen liittyy sillä. Molemmat saavat samat paikat, ja pisteet näkyvät jokaisen kierroksen jälkeen. Pelin luojan alue- ja kierrosasetukset ovat käytössä.</p>
+        <div class="row">
+          <label>Nimesi <input id="nameIn" maxlength="16" autocomplete="nickname" placeholder="Pelaaja"></label>
+        </div>
+        <div class="row">
+          <button id="hostBtn">Luo peli</button>
+          <span class="or">tai</span>
+          <label>Huonekoodi <input id="codeIn" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QPA"></label>
+          <button id="joinBtn">Liity</button>
+        </div>
+        <p id="mpMsg" role="alert"></p>
+      </div>
+      <p class="small">Ilmainen, ei kirjautumista eikä API-avaimia. Katukuvat: <a href="https://panoramax.fr/" target="_blank" rel="noopener">Panoramax</a> (CC BY-SA 4.0). Kartta: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</p>
+    </div>
+    <div class="art" aria-hidden="true">
+      <svg viewBox="0 0 400 400">
+        <circle cx="200" cy="210" r="170" fill="#123c5a"/>
+        <g fill="none" stroke="#2f6d93" stroke-width="2">
+          <ellipse cx="200" cy="210" rx="170" ry="60"/><ellipse cx="200" cy="210" rx="170" ry="120"/>
+          <ellipse cx="200" cy="210" rx="60" ry="170"/><ellipse cx="200" cy="210" rx="120" ry="170"/>
+          <line x1="30" y1="210" x2="370" y2="210"/><line x1="200" y1="40" x2="200" y2="380"/>
+        </g>
+        <path d="M120 120c30-20 70-14 84 8 10 16-6 30 6 46 14 18 44 8 52 30 8 22-26 34-40 52-12 16 2 40-20 46-26 6-36-26-58-36-24-10-52 0-60-24-8-22 18-34 20-56 2-26-10-46 16-66z" fill="#ffc145"/>
+        <path d="M262 92c22 4 40 20 44 40 3 16-12 22-26 18-16-4-22-20-34-30-10-8-8-30 16-28z" fill="#ffc145"/>
+        <path d="M282 262c18-6 42 4 46 22 4 16-14 30-32 28-20-2-34-16-30-32 2-10 6-14 16-18z" fill="#ffc145"/>
+        <g transform="translate(212 60)">
+          <path d="M0 150C-40 90-62 64-62 30a62 62 0 0 1 124 0C62 64 40 90 0 150z" fill="#16130f"/>
+          <circle cx="0" cy="30" r="24" fill="#fbf7f0"/>
+        </g>
+        <ellipse cx="212" cy="214" rx="26" ry="7" fill="#000" opacity=".25"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section id="lobbyScreen" class="screen">
+  <div class="lobby">
+    <p id="lRole"></p>
+    <h1 id="lTitle"></h1>
+    <p class="code" id="lCode"></p>
+    <button id="copyBtn">Kopioi koodi</button>
+    <p id="lStatus"></p>
+    <p id="lSettings"></p>
+    <div class="row"><button id="lStart" hidden>Aloita ottelu</button><button id="lCancel" class="ghost">Peruuta</button></div>
+  </div>
+</section>
+
+<section id="resultScreen" class="screen">
+  <div class="result">
+    <div id="rmap"></div>
+    <div class="panel">
+      <p class="k" id="rRound"></p>
+      <h2 id="rDist"></h2>
+      <p class="pts" id="rPts"></p>
+      <div class="bar"><i id="rBar"></i></div>
+      <div class="vs" id="rVs" hidden></div>
+      <p id="rPlace"></p>
+      <p id="rCredit"></p>
+      <button class="next" id="nextBtn">Seuraava kierros</button>
+    </div>
+  </div>
+</section>
+
+<section id="endScreen" class="screen">
+  <div class="end">
+    <p id="eMode"></p>
+    <h1 id="eTitle">Peli päättyi</h1>
+    <p class="big" id="eTotal"></p>
+    <ol class="rounds" id="eRounds"></ol>
+    <div class="row"><button id="againBtn">Pelaa uudelleen</button><button id="quitBtn" class="ghost" hidden>Lopeta</button></div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+{
+const API = 'https://api.panoramax.xyz/api';
+const MAX_PTS = 5000;
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const fmt = n => Math.round(n).toLocaleString('fi-FI');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Karkea Suomen rajaviiva (lon, lat), Ahvenanmaa mukana
+const FI = [[19.3,60.0],[21.2,59.7],[22.9,59.75],[25.0,60.05],[26.5,60.35],[27.8,60.5],[28.9,61.15],[29.8,61.6],[31.6,62.9],[30.0,63.8],[30.6,64.2],[29.9,64.8],[30.2,65.6],[29.6,66.2],[29.9,67.0],[29.0,68.1],[28.4,68.5],[28.9,69.05],[29.2,69.5],[28.4,69.85],[27.9,70.1],[27.0,69.95],[25.9,69.6],[25.7,69.0],[24.9,68.6],[23.5,68.75],[22.0,68.95],[21.3,69.3],[20.5,69.05],[21.6,68.7],[22.5,68.45],[23.55,67.95],[23.65,66.8],[24.15,65.85],[25.2,65.1],[24.6,64.6],[23.2,63.9],[21.4,63.2],[21.1,62.4],[21.3,61.4],[21.2,60.9],[20.8,60.5],[19.3,60.5]];
+
+// Lähtöpisteitä maailmatilaan (lon, lat): niiden ympäriltä löytyy kuvia
+const SEEDS = [[24.94,60.17],[23.76,61.5],[25.47,65.01],[18.07,59.33],[11.97,57.7],[10.75,59.91],[5.32,60.39],[18.96,69.65],[12.57,55.68],[13.4,52.52],[9.99,53.55],[11.58,48.14],[8.54,47.37],[2.35,48.86],[4.84,45.76],[-0.58,44.84],[-3.0,48.0],[5.37,43.3],[7.26,43.7],[1.44,43.6],[-1.55,47.22],[3.06,50.63],[-3.7,40.42],[2.17,41.39],[-5.98,37.39],[-9.14,38.72],[-8.61,41.15],[12.5,41.9],[9.19,45.46],[14.27,40.85],[-0.12,51.5],[-3.19,55.95],[-6.26,53.35],[4.9,52.37],[4.35,50.85],[6.13,49.61],[16.37,48.21],[14.42,50.08],[21.01,52.23],[19.94,50.06],[19.04,47.5],[24.75,59.44],[24.1,56.95],[25.28,54.69],[23.73,37.98],[28.97,41.0],[26.1,44.43],[23.32,42.7],[15.98,45.81],[14.5,46.05],[-21.9,64.14],[-74.0,40.71],[-73.57,45.5],[-79.38,43.65],[-123.12,49.28],[-122.42,37.77],[-87.63,41.88],[-99.13,19.43],[-46.63,-23.55],[-43.2,-22.9],[-58.38,-34.6],[-70.65,-33.45],[-77.04,-12.05],[-74.07,4.71],[139.69,35.69],[135.5,34.69],[126.98,37.57],[121.56,25.03],[151.2,-33.87],[144.96,-37.81],[174.76,-36.85],[18.42,-33.92],[36.82,-1.29],[-17.45,14.69],[-8.0,31.63],[100.5,13.75],[77.2,28.61],[106.85,-6.2],[103.82,1.35]];
+
+const MODES = {
+  world:   {name:'Maailma',  scale:2000, d:0.3,  view:[[-50,-160],[70,170]]},
+  europe:  {name:'Eurooppa', scale:600,  d:0.3,  box:[-10,36,32,64], view:[[36,-10],[64,32]]},
+  finland: {name:'Suomi',    scale:120,  d:0.35, box:[19.3,59.7,31.6,70.1], poly:FI, view:[[59.7,19.3],[70.1,31.6]]},
+};
+
+function inPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function distKm(a, b) { // a, b = [lat, lon]
+  const R = 6371, r = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+const fmtDist = km => km < 1 ? fmt(km * 1000) + ' m' : km < 10 ? km.toLocaleString('fi-FI', {maximumFractionDigits:1}) + ' km' : fmt(km) + ' km';
+const scoreFor = (km, mode) => km < 0.05 ? MAX_PTS : Math.round(MAX_PTS * Math.exp(-km / mode.scale));
+
+async function getJSON(url, ms = 12000) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, {signal: ctl.signal});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+// ---------- Paikan arvonta ----------
+function randomPoint(mode) {
+  if (!mode.box) { const s = pick(SEEDS); return [s[0] + rand(-1, 1), s[1] + rand(-0.7, 0.7)]; }
+  const [a, b, c, d] = mode.box;
+  for (let i = 0; i < 200; i++) {
+    const p = [rand(a, c), rand(b, d)];
+    if (!mode.poly || inPoly(p[0], p[1], mode.poly)) return p;
+  }
+  return [rand(a, c), rand(b, d)];
+}
+
+const lonLat = f => f.geometry.coordinates;
+function usable(f, mode) {
+  if (!f?.assets?.sd?.href || f.geometry?.type !== 'Point') return false;
+  if (game.used.has(f.id)) return false;
+  const [x, y] = lonLat(f);
+  if (mode.poly && !inPoly(x, y, mode.poly)) return false;
+  return game.rounds.every(r => distKm(r.start, [y, x]) > 15);
+}
+
+async function searchAround([x, y], d, mode) {
+  const bbox = [x - d, y - d, x + d, y + d].map(v => v.toFixed(4)).join(',');
+  const res = await getJSON(`${API}/search?bbox=${bbox}&limit=100`);
+  return (res.features || []).filter(f => usable(f, mode));
+}
+
+async function findSpot(mode, onTry) {
+  for (let batch = 1; batch <= 8; batch++) {
+    onTry(batch);
+    const pts = Array.from({length: 8}, () => randomPoint(mode));
+    const found = (await Promise.all(pts.map(p => searchAround(p, mode.d, mode).catch(() => [])))).filter(r => r.length);
+    if (found.length) return pick(pick(found));
+  }
+  throw new Error('Kuvia ei löytynyt');
+}
+
+// ---------- Kuvan näyttö ----------
+let viewer = null, showToken = 0, maxTex = 4096;
+try { const gl = document.createElement('canvas').getContext('webgl'); if (gl) maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE); } catch (e) {}
+
+const flat = $('flat'), flatImg = $('flatImg');
+let z = 1, tx = 0, ty = 0, drag = null;
+const applyT = () => { flatImg.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; };
+function zoomAt(nz, cx = 0, cy = 0) {
+  nz = Math.min(6, Math.max(1, nz));
+  tx = cx - (cx - tx) * nz / z; ty = cy - (cy - ty) * nz / z; z = nz;
+  if (z === 1) tx = ty = 0;
+  applyT();
+}
+flat.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = flat.getBoundingClientRect();
+  zoomAt(z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+}, {passive: false});
+flat.addEventListener('pointerdown', e => { drag = {x: e.clientX - tx, y: e.clientY - ty}; flat.setPointerCapture(e.pointerId); });
+flat.addEventListener('pointermove', e => { if (drag && z > 1) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; applyT(); } });
+flat.addEventListener('pointerup', () => { drag = null; });
+flat.addEventListener('pointercancel', () => { drag = null; });
+flat.addEventListener('dblclick', () => zoomAt(z > 1 ? 1 : 2.5));
+$('zIn').onclick = () => { if (viewer) viewer.setHfov(viewer.getHfov() - 15); else zoomAt(z * 1.4); };
+$('zOut').onclick = () => { if (viewer) viewer.setHfov(viewer.getHfov() + 15); else zoomAt(z / 1.4); };
+
+function is360(f) { return f.properties?.['pers:interior_orientation']?.field_of_view === 360; }
+
+function makePano(url, view = {}) {
+  if (viewer) { viewer.destroy(); viewer = null; }
+  viewer = pannellum.viewer('pano', {
+    type: 'equirectangular', panorama: url, autoLoad: true, crossOrigin: 'anonymous',
+    showControls: false, compass: false, hfov: view.hfov ?? 100, yaw: view.yaw ?? 0, pitch: view.pitch ?? 0,
+    minHfov: 30, maxHfov: 120, friction: 0.2,
+  });
+}
+
+function showImage(f, keepView) {
+  const token = ++showToken;
+  const sd = f.assets.sd.href, hd = f.assets.hd?.href;
+  if (is360(f)) {
+    flat.style.display = 'none';
+    $('pano').style.display = 'block';
+    const view = keepView && viewer ? {yaw: viewer.getYaw(), pitch: viewer.getPitch(), hfov: viewer.getHfov()} : {yaw: rand(-180, 180)};
+    makePano(sd, view);
+    const w = f.properties['pers:interior_orientation']?.sensor_array_dimensions?.[0] || 99999;
+    if (hd && w <= maxTex) {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => { if (token === showToken && viewer) makePano(hd, {yaw: viewer.getYaw(), pitch: viewer.getPitch(), hfov: viewer.getHfov()}); };
+      im.src = hd;
+    }
+  } else {
+    if (viewer) { viewer.destroy(); viewer = null; }
+    $('pano').style.display = 'none';
+    flat.style.display = 'grid';
+    z = 1; tx = ty = 0; applyT();
+    flatImg.src = sd;
+    if (hd) {
+      const im = new Image();
+      im.onload = () => { if (token === showToken) flatImg.src = hd; };
+      im.src = hd;
+    }
+  }
+}
+
+// ---------- Kartat ----------
+const tiles = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
+const pinIcon = cls => L.divIcon({className: '', html: `<div class="pin ${cls}"></div>`, iconSize: [26, 26], iconAnchor: [13, 30]});
+
+const map = L.map('map', {worldCopyJump: true, minZoom: 1}).setView([25, 10], 1);
+tiles().addTo(map);
+let guessMarker = null;
+map.on('click', e => {
+  if (!game.active) return;
+  const ll = e.latlng.wrap();
+  if (guessMarker) guessMarker.setLatLng(ll); else guessMarker = L.marker(ll, {icon: pinIcon('guess')}).addTo(map);
+  game.cur.guess = [ll.lat, ll.lng];
+  $('guessBtn').disabled = false;
+  $('guessBtn').textContent = 'Arvaa';
+});
+const guessBox = $('guessBox');
+guessBox.addEventListener('transitionend', () => map.invalidateSize());
+$('mapToggle').onclick = () => {
+  const open = guessBox.classList.toggle('open');
+  $('mapToggle').textContent = open ? 'Kuva' : 'Kartta';
+  setTimeout(() => map.invalidateSize(), 300);
+};
+
+let rmap = null, rLayer = null;
+function ensureRmap() {
+  if (rmap) return;
+  rmap = L.map('rmap', {worldCopyJump: true});
+  tiles().addTo(rmap);
+  rLayer = L.layerGroup().addTo(rmap);
+}
+
+// ---------- Peli ----------
+const game = {active: false, mode: null, modeKey: '', total: 0, oppTotal: 0, rounds: [], used: new Set(), cur: null, roundsN: 5, timeLimit: 0, canMove: true, timer: null, timerEnd: 0, oppGuesses: {}};
+let mp = null; // kaksinpelin tila: {peer, conn, role: 'host'|'guest', code, them, s, readyMe, readyThem}
+
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
+}
+function hud(n) {
+  $('hudRound').textContent = n ? `Kierros ${n}/${game.roundsN}` : '';
+  $('hudScore').textContent = !n ? '' : mp ? `Sinä ${fmt(game.total)} – ${fmt(game.oppTotal)} ${mp.them || 'Kaveri'}` : `${fmt(game.total)} p`;
+}
+let toastT = 0;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('on'), 4000);
+}
+const bestKey = () => `missaolen.best.${game.modeKey}.${game.roundsN}`;
+function readBest(key) { try { return +localStorage.getItem(key) || 0; } catch (e) { return 0; } }
+function showBest() {
+  const m = document.querySelector('input[name=mode]:checked').value, n = $('roundsSel').value;
+  const b = readBest(`missaolen.best.${m}.${n}`);
+  $('best').textContent = b ? `Paras tuloksesi (${MODES[m].name}, ${n} kierrosta): ${fmt(b)} pistettä` : '';
+}
+document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', showBest));
+$('roundsSel').addEventListener('change', showBest);
+showBest();
+
+const normSettings = s => ({mode: MODES[s?.mode] ? s.mode : 'world', rounds: Math.min(10, Math.max(1, Math.round(+s?.rounds) || 5)), time: Math.min(600, Math.max(0, Math.round(+s?.time) || 0)), move: !!s?.move});
+const settingsFromUI = () => normSettings({mode: document.querySelector('input[name=mode]:checked').value, rounds: $('roundsSel').value, time: $('timeSel').value, move: $('moveChk').checked});
+function applySettings(raw) {
+  const s = normSettings(raw);
+  game.modeKey = s.mode;
+  game.mode = MODES[s.mode];
+  game.roundsN = s.rounds;
+  game.timeLimit = s.time;
+  game.canMove = s.move;
+}
+const settingsText = s => `${MODES[s.mode]?.name || 'Maailma'} · ${s.rounds} kierrosta · ${s.time ? s.time + ' s / kierros' : 'ei aikarajaa'} · ${s.move ? 'saa liikkua' : 'ei liikkumista'}`;
+function resetMatch() { game.total = 0; game.oppTotal = 0; game.rounds = []; game.used = new Set(); game.oppGuesses = {}; }
+
+function startGame() {
+  applySettings(settingsFromUI());
+  resetMatch();
+  nextRound();
+}
+
+function prepRound(n) {
+  show(null);
+  game.active = false;
+  clearInterval(game.timer);
+  game.timerEnd = 0;
+  $('hudTime').textContent = '';
+  $('wait').classList.remove('on');
+  if (guessMarker) { map.removeLayer(guessMarker); guessMarker = null; }
+  $('guessBtn').disabled = true;
+  $('guessBtn').textContent = 'Klikkaa karttaa';
+  guessBox.classList.remove('open');
+  $('mapToggle').textContent = 'Kartta';
+  $('moves').style.display = game.canMove ? 'flex' : 'none';
+  $('retryBtn').hidden = true;
+  $('loadMsg').textContent = 'Etsitään paikkaa…';
+  $('loading').classList.add('on');
+  game.cur = null;
+  hud(n);
+}
+
+// Yksinpeli ja kaksinpelin isäntä arpovat paikan; vieras saa sen viestinä
+async function nextRound() {
+  const n = game.rounds.length + 1;
+  prepRound(n);
+  try {
+    const f = await findSpot(game.mode, k => { $('loadMsg').textContent = k === 1 ? 'Etsitään paikkaa…' : `Etsitään paikkaa… (yritys ${k})`; });
+    if (mp) send({t: 'round', n, f: slim(f)});
+    beginRound(f);
+  } catch (e) {
+    $('loadMsg').textContent = 'Kuvia ei saatu haettua. Tarkista verkkoyhteys ja yritä uudelleen.';
+    $('retryBtn').hidden = false;
+  }
+}
+$('retryBtn').onclick = nextRound;
+
+function beginRound(f) {
+  const [x, y] = lonLat(f);
+  game.used.add(f.id);
+  game.cur = {start: [y, x], first: f, img: f, guess: null, done: false, finished: false};
+  showImage(f);
+  updateMoves();
+  $('loading').classList.remove('on');
+  game.active = true;
+  setTimeout(() => { map.invalidateSize(); map.fitBounds(game.mode.view); }, 50);
+  if (game.timeLimit) startTimer(game.timeLimit);
+  if (mp && (game.rounds.length + 1) in game.oppGuesses) oppGuessed();
+}
+
+function startTimer(sec) {
+  const end = Date.now() + sec * 1000;
+  if (game.timerEnd && game.timerEnd <= end) return;
+  game.timerEnd = end;
+  clearInterval(game.timer);
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((game.timerEnd - Date.now()) / 1000));
+    $('hudTime').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    $('hudTime').classList.toggle('low', left <= 10);
+    if (left === 0) makeGuess();
+  };
+  tick();
+  game.timer = setInterval(tick, 250);
+}
+
+// Liikkuminen saman kuvasarjan edelliseen/seuraavaan kuvaan
+const link = (f, rel) => {
+  const h = f?.links?.find(l => l.rel === rel)?.href;
+  return typeof h === 'string' && h.startsWith(API + '/') ? h : null;
+};
+function updateMoves() {
+  const f = game.cur?.img;
+  $('backBtn').disabled = !link(f, 'prev');
+  $('fwdBtn').disabled = !link(f, 'next');
+  $('homeBtn').disabled = f === game.cur?.first;
+}
+async function move(rel) {
+  const href = link(game.cur?.img, rel);
+  if (!href || !game.active) return;
+  $('backBtn').disabled = $('fwdBtn').disabled = true;
+  try {
+    const f = await getJSON(href);
+    if (!game.active || !f?.assets?.sd) return;
+    game.cur.img = f;
+    showImage(f, true);
+  } catch (e) {}
+  updateMoves();
+}
+$('backBtn').onclick = () => move('prev');
+$('fwdBtn').onclick = () => move('next');
+$('homeBtn').onclick = () => { if (game.cur) { game.cur.img = game.cur.first; showImage(game.cur.first, true); updateMoves(); } };
+
+function makeGuess() {
+  if (!game.active) return;
+  game.active = false;
+  clearInterval(game.timer);
+  game.timerEnd = 0;
+  const c = game.cur;
+  c.done = true;
+  $('guessBtn').disabled = true;
+  $('guessBtn').textContent = 'Arvattu';
+  if (mp) {
+    const n = game.rounds.length + 1;
+    send({t: 'guess', n, g: c.guess});
+    if (!(n in game.oppGuesses)) {
+      $('waitMsg').textContent = `Arvaus lähetetty. Odotetaan, että ${mp.them} arvaa…`;
+      $('wait').classList.add('on');
+      return;
+    }
+  }
+  finishRound();
+}
+$('guessBtn').onclick = makeGuess;
+
+function finishRound() {
+  const c = game.cur;
+  if (!c || c.finished) return;
+  c.finished = true;
+  $('wait').classList.remove('on');
+  $('toast').classList.remove('on');
+  const n = game.rounds.length + 1;
+  const km = c.guess ? distKm(c.guess, c.start) : null;
+  const pts = c.guess ? scoreFor(km, game.mode) : 0;
+  const round = {start: c.start, guess: c.guess, km, pts, f: c.first, place: ''};
+  if (mp) {
+    const g = game.oppGuesses[n];
+    const okm = g ? distKm(g, c.start) : null;
+    round.opp = {guess: g, km: okm, pts: g ? scoreFor(okm, game.mode) : 0};
+    game.oppTotal += round.opp.pts;
+  }
+  game.total += pts;
+  game.rounds.push(round);
+  hud(n);
+  showResult(round);
+}
+
+// Vastustaja arvasi: jos itse et ole vielä arvannut, aikaa jää enintään 30 s
+function oppGuessed() {
+  const c = game.cur;
+  if (!c) return;
+  if (c.done) { finishRound(); return; }
+  toast(`${mp.them} arvasi! Sinulla on 30 sekuntia aikaa.`);
+  startTimer(30);
+}
+
+function placeName(a) {
+  if (!a) return '';
+  const local = a.city || a.town || a.village || a.municipality || a.hamlet || a.suburb || a.county || a.state;
+  return [local, a.country].filter(Boolean).join(', ');
+}
+
+async function showResult(r) {
+  show('resultScreen');
+  ensureRmap();
+  rmap.invalidateSize();
+  rLayer.clearLayers();
+  const real = L.marker(r.start, {icon: pinIcon('real')}).addTo(rLayer);
+  const pts = [r.start];
+  const addGuess = (g, cls, color) => {
+    if (!g) return;
+    L.marker(g, {icon: pinIcon(cls)}).addTo(rLayer);
+    L.polyline([g, r.start], {color, weight: 3, dashArray: '8 8'}).addTo(rLayer);
+    pts.push(g);
+  };
+  addGuess(r.guess, 'guess', '#16130f');
+  if (r.opp) addGuess(r.opp.guess, 'opp', '#1f78c1');
+  if (pts.length > 1) rmap.fitBounds(L.latLngBounds(pts), {paddingTopLeft: [60, 90], paddingBottomRight: [60, 40], maxZoom: 15});
+  else rmap.setView(r.start, 6);
+
+  const last = game.rounds.length === game.roundsN;
+  $('rRound').textContent = mp
+    ? `Kierros ${game.rounds.length}/${game.roundsN} · Sinä ${fmt(game.total)} – ${fmt(game.oppTotal)} ${mp.them}`
+    : `Kierros ${game.rounds.length}/${game.roundsN} · yhteensä ${fmt(game.total)} p`;
+  $('rDist').textContent = r.guess ? fmtDist(r.km) : 'Ei arvausta';
+  $('rPts').textContent = `${fmt(r.pts)} / ${fmt(MAX_PTS)} pistettä`;
+  $('rBar').style.width = (r.pts / MAX_PTS * 100) + '%';
+  const vs = $('rVs');
+  vs.hidden = !r.opp;
+  if (r.opp) {
+    const row = (who, cls, o, win) => `<div class="${win ? 'win' : ''}"><b><i class="dot ${cls}"></i>${esc(who)}</b><span>${o.guess ? fmtDist(o.km) : 'ei arvausta'}</span><strong>${fmt(o.pts)} p</strong></div>`;
+    vs.innerHTML = row('Sinä', 'guess', r, r.pts > r.opp.pts) + row(mp.them, 'opp', r.opp, r.opp.pts > r.pts);
+  }
+  const [lat, lon] = r.start;
+  const osm = `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=16/${lat.toFixed(5)}/${lon.toFixed(5)}`;
+  $('rPlace').innerHTML = `Kuva oli täällä: <span id="rName">haetaan nimeä…</span> · <a href="${osm}" target="_blank" rel="noopener">avaa kartalla</a>`;
+  const producer = r.f.properties?.['geovisio:producer'] || r.f.providers?.[0]?.name || 'tuntematon';
+  $('rCredit').innerHTML = `Kuva: ${esc(producer)} · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a> · Panoramax`;
+  $('nextBtn').disabled = false;
+  $('nextBtn').textContent = last ? 'Katso lopputulos' : 'Seuraava kierros';
+  setTimeout(() => { rmap.invalidateSize(); $('nextBtn').focus(); }, 60);
+  real.bindTooltip('Oikea paikka');
+  try {
+    const g = await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=10&accept-language=fi`, 8000);
+    r.place = placeName(g.address) || g.name || '';
+  } catch (e) {}
+  const el = $('rName');
+  if (el) el.textContent = r.place || `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+}
+
+$('nextBtn').onclick = () => {
+  if (game.rounds.length >= game.roundsN) { endGame(); return; }
+  if (!mp) { nextRound(); return; }
+  $('nextBtn').disabled = true;
+  $('nextBtn').textContent = `Odotetaan, että ${mp.them} on valmis…`;
+  setReady();
+};
+
+function endGame() {
+  let rec = false;
+  if (!mp) {
+    const prev = readBest(bestKey());
+    if (game.total > prev) { try { localStorage.setItem(bestKey(), game.total); rec = prev > 0; } catch (e) {} }
+  }
+  $('eMode').textContent = `${game.mode.name} · ${game.roundsN} kierrosta${mp ? ' · 1 vs 1 ' + mp.them + ' vastaan' : ''}`;
+  if (mp) {
+    const d = game.total - game.oppTotal;
+    $('eTitle').textContent = d > 0 ? 'Voitit!' : d < 0 ? `${mp.them} voitti` : 'Tasapeli';
+    $('eTotal').textContent = `Sinä ${fmt(game.total)} – ${fmt(game.oppTotal)} ${mp.them}`;
+  } else {
+    $('eTitle').textContent = 'Peli päättyi';
+    $('eTotal').textContent = `${fmt(game.total)} / ${fmt(game.roundsN * MAX_PTS)} pistettä${rec ? ' · uusi ennätys!' : ''}`;
+  }
+  $('eRounds').innerHTML = game.rounds.map((r, i) => `<li><span class="n">${i + 1}</span><span>${esc(r.place || 'Tuntematon paikka')} · ${r.guess ? fmtDist(r.km) : 'ei arvausta'}</span><span class="p">${fmt(r.pts)}${r.opp ? ' – ' + fmt(r.opp.pts) : ''} p</span><div class="bar"><i style="width:${r.pts / MAX_PTS * 100}%"></i></div></li>`).join('');
+  $('hudTime').textContent = '';
+  $('againBtn').disabled = false;
+  $('againBtn').textContent = mp ? 'Uusi ottelu' : 'Pelaa uudelleen';
+  $('quitBtn').hidden = !mp;
+  show('endScreen');
+}
+$('againBtn').onclick = () => {
+  if (mp) {
+    $('againBtn').disabled = true;
+    $('againBtn').textContent = `Odotetaan, että ${mp.them} on valmis…`;
+    setReady();
+    return;
+  }
+  showBest(); show('startScreen'); hud(0);
+};
+$('quitBtn').onclick = () => leaveMp('');
+$('startBtn').onclick = startGame;
+
+// ---------- 1 vs 1 verkossa (PeerJS / WebRTC) ----------
+const PREFIX = 'missaolen-v1-';
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from({length: 5}, () => pick([...CODE_CHARS])).join('');
+const myName = () => ($('nameIn').value.trim() || 'Pelaaja').slice(0, 16);
+try { $('nameIn').value = localStorage.getItem('missaolen.name') || ''; } catch (e) {}
+const saveName = () => { try { localStorage.setItem('missaolen.name', $('nameIn').value.trim()); } catch (e) {} };
+const hashCode = location.hash.slice(1).toUpperCase();
+const copyLabel = location.protocol === 'https:' ? 'Kopioi liittymislinkki' : 'Kopioi koodi';
+$('copyBtn').textContent = copyLabel;
+if (/^[A-Z2-9]{5}$/.test(hashCode)) {
+  $('codeIn').value = hashCode;
+  const f = $('nameIn').value.trim() ? $('joinBtn') : $('nameIn');
+  setTimeout(() => { f.scrollIntoView({block: 'center'}); f.focus(); }, 100);
+}
+
+const slim = f => ({
+  id: f.id, geometry: f.geometry,
+  assets: {sd: {href: f.assets.sd.href}, ...(f.assets.hd ? {hd: {href: f.assets.hd.href}} : {})},
+  properties: {'pers:interior_orientation': f.properties?.['pers:interior_orientation'], 'geovisio:producer': f.properties?.['geovisio:producer']},
+  links: (f.links || []).filter(l => l.rel === 'prev' || l.rel === 'next').map(l => ({rel: l.rel, href: l.href})),
+});
+const okHref = h => typeof h === 'string' && h.startsWith('https://');
+const okFeature = f => okHref(f?.assets?.sd?.href) && (!f.assets.hd || okHref(f.assets.hd.href)) && f.geometry?.type === 'Point' && f.geometry.coordinates?.length >= 2 && f.geometry.coordinates.every(Number.isFinite);
+const okGuess = g => g === null || (Array.isArray(g) && g.length === 2 && Math.abs(g[0]) <= 90 && Math.abs(g[1]) <= 180);
+
+function send(msg) { try { mp?.conn?.open && mp.conn.send(msg); } catch (e) {} }
+
+function lobby({role, title, code, status, settings, canStart}) {
+  $('lRole').textContent = role;
+  $('lTitle').textContent = title;
+  $('lCode').textContent = code || '';
+  $('lCode').hidden = !code;
+  $('copyBtn').hidden = !code;
+  $('lStatus').textContent = status;
+  $('lSettings').textContent = settings ? settingsText(settings) : '';
+  $('lStart').hidden = !canStart;
+  hud(0);
+  show('lobbyScreen');
+}
+
+function leaveMp(msg) {
+  const m = mp;
+  mp = null;
+  if (m) {
+    try { m.conn?.open && m.conn.send({t: 'bye'}); } catch (e) {}
+    setTimeout(() => { try { m.conn?.close(); m.peer?.destroy(); } catch (e) {} }, 200);
+  }
+  game.active = false;
+  clearInterval(game.timer);
+  game.timerEnd = 0;
+  $('wait').classList.remove('on');
+  $('loading').classList.remove('on');
+  $('mpMsg').textContent = msg;
+  hud(0);
+  $('hudTime').textContent = '';
+  showBest();
+  show('startScreen');
+}
+
+function wireConn(conn) {
+  mp.conn = conn;
+  conn.on('data', d => onMsg(d));
+  conn.on('close', () => { if (mp && mp.conn === conn) leaveMp(`Yhteys pelaajaan ${mp.them || 'kaveri'} katkesi.`); });
+  conn.on('error', () => { if (mp && mp.conn === conn) leaveMp('Yhteysvirhe. Yrittäkää uudelleen.'); });
+}
+
+function peerErrorText(err) {
+  if (err?.type === 'peer-unavailable') return 'Peliä ei löytynyt tällä koodilla. Tarkista koodi ja että kaverin peli on auki.';
+  if (err?.type === 'network' || err?.type === 'server-error' || err?.type === 'socket-error') return 'Yhteyspalvelimeen ei saatu yhteyttä. Tarkista verkkoyhteys.';
+  if (err?.type === 'browser-incompatible') return 'Selaimesi ei tue suoraa yhteyttä (WebRTC).';
+  return 'Yhteys ei onnistunut. Yrittäkää uudelleen.';
+}
+
+function hostGame(tries = 0) {
+  if (typeof Peer === 'undefined') { $('mpMsg').textContent = 'Yhteyskirjasto ei latautunut. Tarkista verkkoyhteys.'; return; }
+  saveName();
+  const s = settingsFromUI();
+  const code = newCode();
+  const peer = new Peer(PREFIX + code);
+  mp = {peer, role: 'host', code, me: myName(), them: '', s, readyMe: -1, readyThem: -1};
+  lobby({role: 'Sinä luot pelin', title: 'Yhdistetään…', status: 'Avataan peliä yhteyspalvelimelle.', settings: s});
+  peer.on('open', () => {
+    if (mp?.peer !== peer) return;
+    lobby({role: 'Kerro tämä koodi kaverillesi', title: 'Huonekoodi', code, status: 'Odotetaan, että kaveri liittyy…', settings: s});
+  });
+  peer.on('connection', conn => {
+    if (mp?.peer !== peer || mp.conn) { conn.on('open', () => { conn.send({t: 'full'}); setTimeout(() => conn.close(), 300); }); return; }
+    wireConn(conn);
+  });
+  peer.on('disconnected', () => { if (mp?.peer === peer && !peer.destroyed) setTimeout(() => { if (mp?.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 1000); });
+  peer.on('error', err => {
+    if (mp?.peer !== peer) return;
+    if (err.type === 'unavailable-id' && tries < 3) { mp = null; peer.destroy(); hostGame(tries + 1); return; }
+    if (err.type === 'peer-unavailable') return;
+    leaveMp(peerErrorText(err));
+  });
+}
+
+function joinGame() {
+  if (typeof Peer === 'undefined') { $('mpMsg').textContent = 'Yhteyskirjasto ei latautunut. Tarkista verkkoyhteys.'; return; }
+  const code = $('codeIn').value.trim().toUpperCase();
+  if (!/^[A-Z2-9]{5}$/.test(code)) { $('mpMsg').textContent = 'Huonekoodissa on viisi merkkiä, esimerkiksi K7QPA.'; $('codeIn').focus(); return; }
+  saveName();
+  const peer = new Peer();
+  mp = {peer, role: 'guest', code, me: myName(), them: '', s: null};
+  lobby({role: `Liitytään peliin ${code}`, title: 'Yhdistetään…', status: 'Otetaan yhteyttä kaveriin.'});
+  const timeout = setTimeout(() => { if (mp?.peer === peer && !mp.s) leaveMp('Peliä ei löytynyt tällä koodilla. Tarkista koodi ja että kaverin peli on auki.'); }, 20000);
+  peer.on('open', () => {
+    if (mp?.peer !== peer) return;
+    const conn = peer.connect(PREFIX + code, {reliable: true, serialization: 'json'});
+    wireConn(conn);
+    conn.on('open', () => conn.send({t: 'hello', name: mp.me}));
+  });
+  peer.on('error', err => { if (mp?.peer === peer) { clearTimeout(timeout); leaveMp(peerErrorText(err)); } });
+}
+
+function setReady() {
+  if (!mp) return;
+  mp.readyMe = game.rounds.length;
+  send({t: 'ready', n: mp.readyMe});
+  checkReady();
+}
+// Isäntä aloittaa seuraavan kierroksen (tai uuden ottelun), kun molemmat ovat valmiita
+function checkReady() {
+  if (mp?.role !== 'host' || mp.readyMe !== game.rounds.length || mp.readyThem !== game.rounds.length) return;
+  mp.readyMe = mp.readyThem = -1;
+  if (game.rounds.length >= game.roundsN) resetMatch();
+  nextRound();
+}
+
+function onMsg(d) {
+  if (!mp || !d || typeof d !== 'object') return;
+  const name = v => String(v ?? '').trim().slice(0, 16) || 'Kaveri';
+  switch (d.t) {
+    case 'hello': // vieras -> isäntä
+      if (mp.role !== 'host') return;
+      mp.them = name(d.name);
+      send({t: 'welcome', name: mp.me, s: mp.s});
+      lobby({role: 'Kaveri liittyi', title: `${mp.them} on mukana`, status: 'Aloita ottelu, kun olette valmiita.', settings: mp.s, canStart: true});
+      break;
+    case 'welcome': // isäntä -> vieras
+      if (mp.role !== 'guest') return;
+      mp.them = name(d.name);
+      mp.s = d.s || {};
+      applySettings(mp.s);
+      lobby({role: `Yhdistetty peliin ${mp.code}`, title: `${mp.them} vastaan`, status: `Odotetaan, että ${mp.them} aloittaa ottelun…`, settings: {mode: game.modeKey, rounds: game.roundsN, time: game.timeLimit, move: game.canMove}});
+      break;
+    case 'full':
+      leaveMp('Tässä pelissä on jo kaksi pelaajaa.');
+      break;
+    case 'round': // isäntä -> vieras
+      if (mp.role !== 'guest' || !okFeature(d.f) || !Number.isInteger(d.n)) return;
+      if (d.n === 1) resetMatch();
+      if (d.n !== game.rounds.length + 1) return;
+      prepRound(d.n);
+      beginRound(d.f);
+      break;
+    case 'guess':
+      if (!Number.isInteger(d.n) || !okGuess(d.g)) return;
+      game.oppGuesses[d.n] = d.g;
+      if (game.cur && d.n === game.rounds.length + 1) oppGuessed();
+      break;
+    case 'ready':
+      if (!Number.isInteger(d.n)) return;
+      mp.readyThem = d.n;
+      if (d.n >= game.roundsN && $('endScreen').classList.contains('on') && !$('againBtn').disabled) toast(`${mp.them} haluaa uuden ottelun.`);
+      checkReady();
+      break;
+    case 'bye':
+      leaveMp(`${mp.them || 'Kaveri'} lopetti pelin.`);
+      break;
+  }
+}
+
+$('hostBtn').onclick = () => { $('mpMsg').textContent = ''; hostGame(); };
+$('joinBtn').onclick = () => { $('mpMsg').textContent = ''; joinGame(); };
+$('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('joinBtn').click(); } });
+$('lStart').onclick = () => { if (mp?.role === 'host' && mp.conn) { applySettings(mp.s); resetMatch(); nextRound(); } };
+$('lCancel').onclick = () => leaveMp('');
+$('copyBtn').onclick = async () => {
+  if (!mp) return;
+  const text = location.protocol === 'https:' ? `${location.origin}${location.pathname}#${mp.code}` : mp.code;
+  try { await navigator.clipboard.writeText(text); $('copyBtn').textContent = 'Kopioitu!'; } catch (e) { $('copyBtn').textContent = 'Kopioi käsin: ' + mp.code; }
+  setTimeout(() => { $('copyBtn').textContent = copyLabel; }, 2500);
+};
+addEventListener('pagehide', () => send({t: 'bye'}));
+// Taustalla ollut välilehti voi pudota yhteyspalvelimelta: palataan, kun välilehti tulee näkyviin
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && mp?.peer && mp.peer.disconnected && !mp.peer.destroyed) mp.peer.reconnect();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target.closest('select,input,button,a')) return;
+  if ((e.key === ' ' || e.key === 'Enter') && game.active && game.cur?.guess) { e.preventDefault(); makeGuess(); }
+  else if (e.key === 'Enter' && $('resultScreen').classList.contains('on') && !$('nextBtn').disabled) $('nextBtn').click();
+});
+}
+</script>
+</body>
+</html>
