@@ -376,12 +376,29 @@ async function searchAround([x, y], d, mode) {
   return (res.features || []).filter(f => usable(f, mode));
 }
 
+function imageOk(url, cors) {
+  return new Promise(res => {
+    const im = new Image();
+    if (cors) im.crossOrigin = 'anonymous';
+    const t = setTimeout(() => { im.src = ''; res(false); }, 15000);
+    im.onload = () => { clearTimeout(t); res(im.naturalWidth > 0); };
+    im.onerror = () => { clearTimeout(t); res(false); };
+    im.src = url;
+  });
+}
+
 async function findSpot(mode, onTry) {
   for (let batch = 1; batch <= 8; batch++) {
     onTry(batch);
     const pts = Array.from({length: 8}, () => randomPoint(mode));
     const found = (await Promise.all(pts.map(p => searchAround(p, mode.d, mode).catch(() => [])))).filter(r => r.length);
-    if (found.length) return pick(pick(found));
+    // Osa Panoramaxin kuvatiedostoista puuttuu: kokeillaan, että kuva oikeasti latautuu
+    for (const group of found.sort(() => Math.random() - 0.5)) {
+      for (let k = 0; k < 3 && group.length; k++) {
+        const f = group.splice(Math.floor(Math.random() * group.length), 1)[0];
+        if (await imageOk(f.assets.sd.href, is360(f))) return f;
+      }
+    }
   }
   throw new Error('Kuvia ei löytynyt');
 }
@@ -391,6 +408,7 @@ let viewer = null, showToken = 0, maxTex = 4096;
 try { const gl = document.createElement('canvas').getContext('webgl'); if (gl) maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE); } catch (e) {}
 
 const flat = $('flat'), flatImg = $('flatImg');
+flatImg.addEventListener('error', () => { const hd = game.cur?.img?.assets?.hd?.href; if (hd && flatImg.src !== hd) flatImg.src = hd; });
 let z = 1, tx = 0, ty = 0, drag = null;
 const applyT = () => { flatImg.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; };
 function zoomAt(nz, cx = 0, cy = 0) {
@@ -613,10 +631,10 @@ async function move(rel) {
   try {
     const f = await getJSON(href);
     if (!game.active || !f?.assets?.sd) return;
+    if (!(await imageOk(f.assets.sd.href, is360(f)))) { toast('Kuvaa ei saatu ladattua. Kokeile toiseen suuntaan.'); return; }
     game.cur.img = f;
     showImage(f, true);
-  } catch (e) {}
-  updateMoves();
+  } catch (e) {} finally { updateMoves(); }
 }
 $('backBtn').onclick = () => move('prev');
 $('fwdBtn').onclick = () => move('next');
