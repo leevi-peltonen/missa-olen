@@ -4,6 +4,20 @@ Paikanarvauspeli. Saat katukuvan jostain päin maailmaa ja merkitset kartalle, m
 
 **Pelaa netissä: https://leevi-peltonen.github.io/missa-olen/**
 
+## Alueet
+
+Maailma, Eurooppa, Suomi, Pohjois-Amerikka, Etelä-Amerikka, Aasia, Afrikka ja Oseania. Maailma-tilassa jokainen kierros arvotaan ensin satunnaiselle mantereelle, jotta Eurooppa ei vie kaikkia kierroksia.
+
+## 360°-kuvat
+
+Kun **Vain 360°-kuvat** on valittuna, kaikki paikat ovat panoraamoja, joissa voi katsella ympärilleen kuten Street View'ssä:
+
+- Vedä hiirellä tai sormella kääntyäksesi. Rulla tai +/− lähentää.
+- Maassa olevat nuolet vievät seuraavaan kuvaan siihen suuntaan. Katselusuunta säilyy, kun liikut.
+- Kompassi oikeassa yläkulmassa näyttää pohjoisen.
+
+Tavallisissa kuvissa voi vain lähentää ja liikkua Taakse/Eteen-painikkeilla. Suomessa 360°-kuvia on lähinnä pääkaupunkiseudulla, joten Suomi pelataan aina tavallisilla kuvilla.
+
 ## Käynnistys omalla koneella (valinnainen)
 
 Tuplaklikkaa `kaynnista.bat`. Peli aukeaa selaimeen osoitteeseen http://localhost:8000/. Sulje musta ikkuna, kun lopetat.

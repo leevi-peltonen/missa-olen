@@ -70,11 +70,11 @@ h1,h2{font-family:"Archivo Black",Archivo,sans-serif;line-height:1.05;margin:0;f
 .start svg{width:100%;height:auto;display:block}
 .field{margin:0 0 18px;border:0;padding:0}
 .field legend{font-weight:800;margin-bottom:8px}
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .modes label{display:block;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);border-radius:12px;padding:12px;cursor:pointer}
 .modes label:has(input:checked){background:#fff;color:var(--ink);border-color:#fff}
 .modes input{position:absolute;opacity:0}
-.modes b{display:block;font-size:18px}
+.modes b{display:block;font-size:16px;line-height:1.2;margin-bottom:2px}
 .modes small{font-size:13px;opacity:.85}
 .row{display:flex;gap:16px;flex-wrap:wrap}
 .row label{display:flex;flex-direction:column;gap:4px;font-weight:800;border-radius:10px}
@@ -146,6 +146,13 @@ button.ghost{background:transparent!important;color:#fff!important;border:2px so
 .vs div{background:#efe6d8;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
 .vs div.win{box-shadow:inset 0 0 0 3px var(--red)}
 .vs strong{font-size:20px}
+.check:has(input:disabled){opacity:.55}
+.note{font-size:14px;margin:10px 0 0;max-width:36em}
+.note:empty{display:none}
+.nav{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.88);border:3px solid var(--red);box-shadow:0 3px 12px rgba(0,0,0,.5);cursor:pointer;display:grid;place-items:center}
+.nav::after{content:"";width:16px;height:16px;border-left:5px solid var(--ink);border-top:5px solid var(--ink);transform:translateY(4px) rotate(45deg)}
+.nav:hover{background:#fff}
+.pnlm-compass{top:16px!important;right:16px!important;width:56px!important;height:56px!important}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle}
 .dot.guess{background:var(--ink)}.dot.opp{background:#1f78c1}
 
@@ -158,11 +165,12 @@ button.ghost{background:transparent!important;color:#fff!important;border:2px so
 @media (max-width:700px){
   #bar{gap:12px;font-size:14px}
   #bar .logo{font-size:17px}
-  .modes{grid-template-columns:minmax(0,1fr)}
+  .modes{grid-template-columns:repeat(2,minmax(0,1fr))}
   #guessBox{left:8px;right:8px;bottom:8px;width:auto;transform:translateY(calc(100% + 24px));transition:transform .25s ease}
   #guessBox.open{transform:none}
   #map{height:52vh}
   #mapToggle{display:block;position:absolute;right:12px;top:12px;z-index:11;background:var(--red);color:#fff}
+  .pnlm-compass{top:68px!important;right:12px!important}
   #moves{bottom:40px;left:8px}
   #credit{left:8px}
 }
@@ -205,11 +213,7 @@ button.ghost{background:transparent!important;color:#fff!important;border:2px so
       <p class="lead">Saat kuvan jostain päin maailmaa. Katsele ympärillesi, etsi vihjeitä kylteistä, kasvillisuudesta ja liikenteestä, ja merkitse kartalle, missä luulet kuvan olevan. Mitä lähemmäs osut, sitä enemmän pisteitä.</p>
       <fieldset class="field">
         <legend>Alue</legend>
-        <div class="modes">
-          <label><input type="radio" name="mode" value="world" checked><b>Maailma</b><small>Kaikki mantereet</small></label>
-          <label><input type="radio" name="mode" value="europe"><b>Eurooppa</b><small>Ja lähialueet</small></label>
-          <label><input type="radio" name="mode" value="finland"><b>Suomi</b><small>Kotimaan kierros</small></label>
-        </div>
+        <div class="modes" id="modes"></div>
       </fieldset>
       <div class="row">
         <label>Kierroksia
@@ -219,7 +223,9 @@ button.ghost{background:transparent!important;color:#fff!important;border:2px so
           <select id="timeSel"><option value="0" selected>Ei aikarajaa</option><option value="60">60 s</option><option value="120">2 min</option><option value="180">3 min</option></select>
         </label>
         <label class="check"><input type="checkbox" id="moveChk" checked> Saa liikkua</label>
+        <label class="check"><input type="checkbox" id="panoChk" checked> Vain 360°-kuvat</label>
       </div>
+      <p class="note" id="panoNote"></p>
       <button id="startBtn">Aloita peli</button>
       <p id="best"></p>
       <div class="duel">
@@ -313,13 +319,25 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // Karkea Suomen rajaviiva (lon, lat), Ahvenanmaa mukana
 const FI = [[19.3,60.0],[21.2,59.7],[22.9,59.75],[25.0,60.05],[26.5,60.35],[27.8,60.5],[28.9,61.15],[29.8,61.6],[31.6,62.9],[30.0,63.8],[30.6,64.2],[29.9,64.8],[30.2,65.6],[29.6,66.2],[29.9,67.0],[29.0,68.1],[28.4,68.5],[28.9,69.05],[29.2,69.5],[28.4,69.85],[27.9,70.1],[27.0,69.95],[25.9,69.6],[25.7,69.0],[24.9,68.6],[23.5,68.75],[22.0,68.95],[21.3,69.3],[20.5,69.05],[21.6,68.7],[22.5,68.45],[23.55,67.95],[23.65,66.8],[24.15,65.85],[25.2,65.1],[24.6,64.6],[23.2,63.9],[21.4,63.2],[21.1,62.4],[21.3,61.4],[21.2,60.9],[20.8,60.5],[19.3,60.5]];
 
-// Lähtöpisteitä maailmatilaan (lon, lat): niiden ympäriltä löytyy kuvia
-const SEEDS = [[24.94,60.17],[23.76,61.5],[25.47,65.01],[18.07,59.33],[11.97,57.7],[10.75,59.91],[5.32,60.39],[18.96,69.65],[12.57,55.68],[13.4,52.52],[9.99,53.55],[11.58,48.14],[8.54,47.37],[2.35,48.86],[4.84,45.76],[-0.58,44.84],[-3.0,48.0],[5.37,43.3],[7.26,43.7],[1.44,43.6],[-1.55,47.22],[3.06,50.63],[-3.7,40.42],[2.17,41.39],[-5.98,37.39],[-9.14,38.72],[-8.61,41.15],[12.5,41.9],[9.19,45.46],[14.27,40.85],[-0.12,51.5],[-3.19,55.95],[-6.26,53.35],[4.9,52.37],[4.35,50.85],[6.13,49.61],[16.37,48.21],[14.42,50.08],[21.01,52.23],[19.94,50.06],[19.04,47.5],[24.75,59.44],[24.1,56.95],[25.28,54.69],[23.73,37.98],[28.97,41.0],[26.1,44.43],[23.32,42.7],[15.98,45.81],[14.5,46.05],[-21.9,64.14],[-74.0,40.71],[-73.57,45.5],[-79.38,43.65],[-123.12,49.28],[-122.42,37.77],[-87.63,41.88],[-99.13,19.43],[-46.63,-23.55],[-43.2,-22.9],[-58.38,-34.6],[-70.65,-33.45],[-77.04,-12.05],[-74.07,4.71],[139.69,35.69],[135.5,34.69],[126.98,37.57],[121.56,25.03],[151.2,-33.87],[144.96,-37.81],[174.76,-36.85],[18.42,-33.92],[36.82,-1.29],[-17.45,14.69],[-8.0,31.63],[100.5,13.75],[77.2,28.61],[106.85,-6.2],[103.82,1.35]];
+// Lähtöpisteitä mantereittain (lon, lat): kaupungit, joiden ympäriltä Panoramaxista löytyy kuvia.
+// all = kaikki kuvat, pano = 360°-kuvat. Kartoitettu Panoramaxin hakurajapinnalla joulukuussa 2026.
+const SEEDS = {
+  na: {all: [[-74,40.71],[-73.57,45.5],[-79.38,43.65],[-123.12,49.28],[-122.42,37.77],[-118.24,34.05],[-122.33,47.61],[-87.63,41.88],[-71.06,42.36],[-77.04,38.9],[-80.19,25.76],[-104.99,39.74],[-97.74,30.27],[-99.13,19.43],[-71.21,46.81],[-75.7,45.42],[-122.68,45.52],[-93.27,44.98],[-82.38,23.11],[-84.09,9.93],[-149.9,61.22],[-75.17,39.95],[-61.07,14.6],[-61.53,16.24]], pano: [[-74,40.71],[-79.38,43.65],[-122.42,37.77],[-122.33,47.61],[-87.63,41.88],[-71.06,42.36],[-77.04,38.9],[-97.74,30.27],[-122.68,45.52],[-93.27,44.98],[-75.17,39.95],[-61.07,14.6],[-61.53,16.24]]},
+  sa: {all: [[-46.63,-23.55],[-43.2,-22.9],[-58.38,-34.6],[-70.65,-33.45],[-77.04,-12.05],[-74.07,4.71],[-78.47,-0.18],[-57.58,-25.26],[-68.15,-16.5],[-66.9,10.48],[-75.57,6.24],[-64.18,-31.42],[-68.84,-32.89],[-49.27,-25.43],[-47.88,-15.79],[-43.94,-19.92],[-34.88,-8.05],[-38.5,-12.97],[-38.52,-3.73],[-71.62,-33.05],[-71.97,-13.53],[-60.65,-32.95],[-71.31,-41.13],[-52.33,4.92]], pano: [[-58.38,-34.6],[-64.18,-31.42],[-68.84,-32.89],[-47.88,-15.79],[-43.94,-19.92],[-38.5,-12.97],[-38.52,-3.73],[-60.65,-32.95],[-71.31,-41.13],[-52.33,4.92]]},
+  as: {all: [[139.69,35.69],[135.5,34.69],[126.98,37.57],[121.56,25.03],[100.5,13.75],[98.99,18.79],[77.2,28.61],[72.88,19.08],[77.59,12.97],[106.85,-6.2],[115.22,-8.65],[103.82,1.35],[101.69,3.14],[120.98,14.6],[105.85,21.03],[106.66,10.76],[104.92,11.56],[85.32,27.72],[79.86,6.93],[34.78,32.08],[44.79,41.72],[44.51,40.18],[114.17,22.32],[116.4,39.9],[32.85,39.93],[27.14,38.42],[30.71,36.9],[141.35,43.06],[135.77,35.01],[88.36,22.57],[29.1,40.99]], pano: [[139.69,35.69],[135.5,34.69],[121.56,25.03],[77.59,12.97],[85.32,27.72],[27.14,38.42],[135.77,35.01],[29.1,40.99]]},
+  af: {all: [[18.42,-33.92],[36.82,-1.29],[32.58,0.35],[31.24,30.04],[10.18,36.8],[3.06,36.75],[-7.59,33.57],[-8,31.63],[-6.85,34.02],[-17.45,14.69],[-4.01,5.36],[1.23,6.13],[47.52,-18.88],[55.45,-20.88],[57.5,-20.16],[45.17,-12.78],[-13.71,9.64]], pano: [[1.23,6.13],[55.45,-20.88],[57.5,-20.16],[45.17,-12.78]]},
+  oc: {all: [[151.2,-33.87],[144.96,-37.81],[153.03,-27.47],[138.6,-34.93],[149.13,-35.28],[174.76,-36.85],[174.78,-41.29],[172.64,-43.53],[168.66,-45.03],[170.5,-45.87],[166.46,-22.27],[-149.57,-17.53]], pano: [[151.2,-33.87],[174.76,-36.85],[174.78,-41.29],[172.64,-43.53],[168.66,-45.03],[166.46,-22.27],[-149.57,-17.53]]},
+};
 
 const MODES = {
-  world:   {name:'Maailma',  scale:2000, d:0.3,  view:[[-50,-160],[70,170]]},
-  europe:  {name:'Eurooppa', scale:600,  d:0.3,  box:[-10,36,32,64], view:[[36,-10],[64,32]]},
-  finland: {name:'Suomi',    scale:120,  d:0.35, box:[19.3,59.7,31.6,70.1], poly:FI, view:[[59.7,19.3],[70.1,31.6]]},
+  world:   {name:'Maailma',          sub:'Kaikki mantereet',        scale:2000, view:[[-50,-160],[70,170]], mix:['europe','na','sa','as','af','oc']},
+  europe:  {name:'Eurooppa',         sub:'Ja lähialueet',           scale:600,  box:[-10,36,32,64], view:[[36,-10],[64,32]]},
+  finland: {name:'Suomi',            sub:'Kotimaan kierros',        scale:120,  d:0.35, box:[19.3,59.7,31.6,70.1], poly:FI, view:[[59.7,19.3],[70.1,31.6]], no360:true},
+  na:      {name:'Pohjois-Amerikka', sub:'Ja Keski-Amerikka',       scale:900,  seeds:SEEDS.na, view:[[8,-128],[58,-56]]},
+  sa:      {name:'Etelä-Amerikka',   sub:'Kolumbiasta Patagoniaan', scale:700,  seeds:SEEDS.sa, view:[[-45,-82],[12,-34]]},
+  as:      {name:'Aasia',            sub:'Turkista Japaniin',       scale:1000, seeds:SEEDS.as, view:[[-10,25],[50,145]]},
+  af:      {name:'Afrikka',          sub:'Ja Intian valtameren saaret', scale:800, seeds:SEEDS.af, view:[[-36,-20],[38,58]]},
+  oc:      {name:'Oseania',          sub:'Australia, Uusi-Seelanti', scale:600, seeds:SEEDS.oc, view:[[-47,112],[-8,180]]},
 };
 
 function inPoly(x, y, poly) {
@@ -351,8 +369,12 @@ async function getJSON(url, ms = 12000) {
 }
 
 // ---------- Paikan arvonta ----------
-function randomPoint(mode) {
-  if (!mode.box) { const s = pick(SEEDS); return [s[0] + rand(-1, 1), s[1] + rand(-0.7, 0.7)]; }
+function randomPoint(mode, pano) {
+  if (mode.mix) return randomPoint(MODES[pick(mode.mix)], pano);
+  if (mode.seeds) {
+    const s = pick(pano ? mode.seeds.pano : mode.seeds.all), r = pano ? 0.3 : 0.6;
+    return [s[0] + rand(-r, r), s[1] + rand(-r, r)];
+  }
   const [a, b, c, d] = mode.box;
   for (let i = 0; i < 200; i++) {
     const p = [rand(a, c), rand(b, d)];
@@ -362,18 +384,19 @@ function randomPoint(mode) {
 }
 
 const lonLat = f => f.geometry.coordinates;
-function usable(f, mode) {
+function usable(f, mode, pano) {
   if (!f?.assets?.sd?.href || f.geometry?.type !== 'Point') return false;
+  if (pano && !is360(f)) return false;
   if (game.used.has(f.id)) return false;
   const [x, y] = lonLat(f);
   if (mode.poly && !inPoly(x, y, mode.poly)) return false;
   return game.rounds.every(r => distKm(r.start, [y, x]) > 15);
 }
 
-async function searchAround([x, y], d, mode) {
+async function searchAround([x, y], d, mode, pano) {
   const bbox = [x - d, y - d, x + d, y + d].map(v => v.toFixed(4)).join(',');
-  const res = await getJSON(`${API}/search?bbox=${bbox}&limit=100`);
-  return (res.features || []).filter(f => usable(f, mode));
+  const res = await getJSON(`${API}/search?bbox=${bbox}&limit=100${pano ? '&filter=field_of_view%3D360' : ''}`);
+  return (res.features || []).filter(f => usable(f, mode, pano));
 }
 
 function imageOk(url, cors) {
@@ -387,11 +410,11 @@ function imageOk(url, cors) {
   });
 }
 
-async function findSpot(mode, onTry) {
+async function findSpot(mode, pano, onTry) {
   for (let batch = 1; batch <= 8; batch++) {
     onTry(batch);
-    const pts = Array.from({length: 8}, () => randomPoint(mode));
-    const found = (await Promise.all(pts.map(p => searchAround(p, mode.d, mode).catch(() => [])))).filter(r => r.length);
+    const pts = Array.from({length: 8}, () => randomPoint(mode, pano));
+    const found = (await Promise.all(pts.map(p => searchAround(p, mode.d ?? 0.3, mode, pano).catch(() => [])))).filter(r => r.length);
     // Osa Panoramaxin kuvatiedostoista puuttuu: kokeillaan, että kuva oikeasti latautuu
     for (const group of found.sort(() => Math.random() - 0.5)) {
       for (let k = 0; k < 3 && group.length; k++) {
@@ -432,28 +455,61 @@ $('zOut').onclick = () => { if (viewer) viewer.setHfov(viewer.getHfov() + 15); e
 
 function is360(f) { return f.properties?.['pers:interior_orientation']?.field_of_view === 360; }
 
-function makePano(url, view = {}) {
-  if (viewer) { viewer.destroy(); viewer = null; }
-  viewer = pannellum.viewer('pano', {
-    type: 'equirectangular', panorama: url, autoLoad: true, crossOrigin: 'anonymous',
-    showControls: false, compass: false, hfov: view.hfov ?? 100, yaw: view.yaw ?? 0, pitch: view.pitch ?? 0,
-    minHfov: 30, maxHfov: 120, friction: 0.2,
+// Kuvan keskikohdan ilmansuunta (astetta pohjoisesta), jos kuvassa on se tieto
+const azOf = f => { const a = f?.properties?.['view:azimuth']; return Number.isFinite(a) ? a : null; };
+const norm180 = a => ((a % 360) + 540) % 360 - 180;
+function bearing([x1, y1], [x2, y2]) {
+  const r = Math.PI / 180, dl = (x2 - x1) * r;
+  const y = Math.sin(dl) * Math.cos(y2 * r);
+  const x = Math.cos(y1 * r) * Math.sin(y2 * r) - Math.sin(y1 * r) * Math.cos(y2 * r) * Math.cos(dl);
+  return Math.atan2(y, x) / r;
+}
+// Street View -tyyliset nuolet maassa kohti saman reitin edellistä ja seuraavaa kuvaa
+function navSpots(f) {
+  const a = azOf(f);
+  if (a === null || !game.canMove) return [];
+  const here = lonLat(f);
+  return ['next', 'prev'].flatMap(rel => {
+    const g = f.links?.find(l => l.rel === rel)?.geometry?.coordinates;
+    if (!link(f, rel) || !Array.isArray(g) || !Number.isFinite(g[0]) || !Number.isFinite(g[1])) return [];
+    if (distKm([here[1], here[0]], [g[1], g[0]]) < 0.0005) return [];
+    return [{
+      pitch: -28, yaw: norm180(bearing(here, g) - a), type: 'custom', cssClass: 'nav',
+      createTooltipFunc: el => { el.title = 'Liiku tähän suuntaan'; el.setAttribute('role', 'button'); el.setAttribute('aria-label', el.title); },
+      clickHandlerFunc: () => move(rel),
+    }];
   });
 }
 
-function showImage(f, keepView) {
+function makePano(url, view, f) {
+  if (viewer) { viewer.destroy(); viewer = null; }
+  const a = azOf(f);
+  viewer = pannellum.viewer('pano', {
+    type: 'equirectangular', panorama: url, autoLoad: true, crossOrigin: 'anonymous',
+    showControls: false, compass: a !== null, northOffset: a ?? 0,
+    hfov: view.hfov ?? 100, yaw: view.yaw ?? 0, pitch: view.pitch ?? 0,
+    minHfov: 30, maxHfov: 120, friction: 0.2, hotSpots: navSpots(f),
+  });
+}
+
+// prev = kuva, josta siirryttiin (katselusuunta säilyy ilmansuuntana)
+function showImage(f, prev) {
   const token = ++showToken;
   const sd = f.assets.sd.href, hd = f.assets.hd?.href;
   if (is360(f)) {
     flat.style.display = 'none';
     $('pano').style.display = 'block';
-    const view = keepView && viewer ? {yaw: viewer.getYaw(), pitch: viewer.getPitch(), hfov: viewer.getHfov()} : {yaw: rand(-180, 180)};
-    makePano(sd, view);
+    let view = {yaw: rand(-180, 180)};
+    if (prev && viewer) {
+      const a0 = azOf(prev), a1 = azOf(f);
+      view = {yaw: norm180(viewer.getYaw() + (a0 !== null && a1 !== null ? a0 - a1 : 0)), pitch: viewer.getPitch(), hfov: viewer.getHfov()};
+    }
+    makePano(sd, view, f);
     const w = f.properties['pers:interior_orientation']?.sensor_array_dimensions?.[0] || 99999;
     if (hd && w <= maxTex) {
       const im = new Image();
       im.crossOrigin = 'anonymous';
-      im.onload = () => { if (token === showToken && viewer) makePano(hd, {yaw: viewer.getYaw(), pitch: viewer.getPitch(), hfov: viewer.getHfov()}); };
+      im.onload = () => { if (token === showToken && viewer) makePano(hd, {yaw: viewer.getYaw(), pitch: viewer.getPitch(), hfov: viewer.getHfov()}, f); };
       im.src = hd;
     }
   } else {
@@ -501,6 +557,14 @@ function ensureRmap() {
   rLayer = L.layerGroup().addTo(rmap);
 }
 
+// ---------- Aluevalinnat ----------
+{
+  let last = 'world';
+  try { last = localStorage.getItem('missaolen.mode') || 'world'; } catch (e) {}
+  if (!MODES[last]) last = 'world';
+  $('modes').innerHTML = Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="mode" value="${k}"${k === last ? ' checked' : ''}><b>${m.name}</b><small>${m.sub}</small></label>`).join('');
+}
+
 // ---------- Peli ----------
 const game = {active: false, mode: null, modeKey: '', total: 0, oppTotal: 0, rounds: [], used: new Set(), cur: null, roundsN: 5, timeLimit: 0, canMove: true, timer: null, timerEnd: 0, oppGuesses: {}};
 let mp = null; // kaksinpelin tila: {peer, conn, role: 'host'|'guest', code, them, s, readyMe, readyThem}
@@ -520,19 +584,28 @@ function toast(msg) {
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('on'), 4000);
 }
-const bestKey = () => `missaolen.best.${game.modeKey}.${game.roundsN}`;
+const bestKey = () => `missaolen.best.${game.modeKey}.${game.roundsN}${game.pano ? '.360' : ''}`;
 function readBest(key) { try { return +localStorage.getItem(key) || 0; } catch (e) { return 0; } }
 function showBest() {
   const m = document.querySelector('input[name=mode]:checked').value, n = $('roundsSel').value;
-  const b = readBest(`missaolen.best.${m}.${n}`);
-  $('best').textContent = b ? `Paras tuloksesi (${MODES[m].name}, ${n} kierrosta): ${fmt(b)} pistettä` : '';
+  const pano = $('panoChk').checked && !MODES[m].no360;
+  $('panoChk').disabled = !!MODES[m].no360;
+  $('panoNote').textContent = MODES[m].no360
+    ? 'Suomessa 360°-kuvia on lähinnä pääkaupunkiseudulla, joten Suomi pelataan tavallisilla kuvilla.'
+    : pano ? '360°-kuvissa voit katsella ympärillesi ja liikkua nuolista. Paikkoja on vähemmän kuin tavallisissa kuvissa.' : '';
+  const b = readBest(`missaolen.best.${m}.${n}${pano ? '.360' : ''}`);
+  $('best').textContent = b ? `Paras tuloksesi (${MODES[m].name}, ${n} kierrosta${pano ? ', 360°' : ''}): ${fmt(b)} pistettä` : '';
 }
-document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', showBest));
+document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', () => { try { localStorage.setItem('missaolen.mode', i.value); } catch (e) {} showBest(); }));
+$('panoChk').addEventListener('change', showBest);
 $('roundsSel').addEventListener('change', showBest);
 showBest();
 
-const normSettings = s => ({mode: MODES[s?.mode] ? s.mode : 'world', rounds: Math.min(10, Math.max(1, Math.round(+s?.rounds) || 5)), time: Math.min(600, Math.max(0, Math.round(+s?.time) || 0)), move: !!s?.move});
-const settingsFromUI = () => normSettings({mode: document.querySelector('input[name=mode]:checked').value, rounds: $('roundsSel').value, time: $('timeSel').value, move: $('moveChk').checked});
+const normSettings = s => {
+  const mode = MODES[s?.mode] ? s.mode : 'world';
+  return {mode, rounds: Math.min(10, Math.max(1, Math.round(+s?.rounds) || 5)), time: Math.min(600, Math.max(0, Math.round(+s?.time) || 0)), move: !!s?.move, pano: !!s?.pano && !MODES[mode].no360};
+};
+const settingsFromUI = () => normSettings({mode: document.querySelector('input[name=mode]:checked').value, rounds: $('roundsSel').value, time: $('timeSel').value, move: $('moveChk').checked, pano: $('panoChk').checked});
 function applySettings(raw) {
   const s = normSettings(raw);
   game.modeKey = s.mode;
@@ -540,8 +613,9 @@ function applySettings(raw) {
   game.roundsN = s.rounds;
   game.timeLimit = s.time;
   game.canMove = s.move;
+  game.pano = s.pano;
 }
-const settingsText = s => `${MODES[s.mode]?.name || 'Maailma'} · ${s.rounds} kierrosta · ${s.time ? s.time + ' s / kierros' : 'ei aikarajaa'} · ${s.move ? 'saa liikkua' : 'ei liikkumista'}`;
+const settingsText = s => `${MODES[s.mode]?.name || 'Maailma'} · ${s.rounds} kierrosta · ${s.time ? s.time + ' s / kierros' : 'ei aikarajaa'} · ${s.move ? 'saa liikkua' : 'ei liikkumista'}${s.pano ? ' · 360°-kuvat' : ''}`;
 function resetMatch() { game.total = 0; game.oppTotal = 0; game.rounds = []; game.used = new Set(); game.oppGuesses = {}; }
 
 function startGame() {
@@ -575,7 +649,7 @@ async function nextRound() {
   const n = game.rounds.length + 1;
   prepRound(n);
   try {
-    const f = await findSpot(game.mode, k => { $('loadMsg').textContent = k === 1 ? 'Etsitään paikkaa…' : `Etsitään paikkaa… (yritys ${k})`; });
+    const f = await findSpot(game.mode, game.pano, k => { $('loadMsg').textContent = k === 1 ? 'Etsitään paikkaa…' : `Etsitään paikkaa… (yritys ${k})`; });
     if (mp) send({t: 'round', n, f: slim(f)});
     beginRound(f);
   } catch (e) {
@@ -632,13 +706,14 @@ async function move(rel) {
     const f = await getJSON(href);
     if (!game.active || !f?.assets?.sd) return;
     if (!(await imageOk(f.assets.sd.href, is360(f)))) { toast('Kuvaa ei saatu ladattua. Kokeile toiseen suuntaan.'); return; }
+    const prev = game.cur.img;
     game.cur.img = f;
-    showImage(f, true);
+    showImage(f, prev);
   } catch (e) {} finally { updateMoves(); }
 }
 $('backBtn').onclick = () => move('prev');
 $('fwdBtn').onclick = () => move('next');
-$('homeBtn').onclick = () => { if (game.cur) { game.cur.img = game.cur.first; showImage(game.cur.first, true); updateMoves(); } };
+$('homeBtn').onclick = () => { if (game.cur) { const prev = game.cur.img; game.cur.img = game.cur.first; showImage(game.cur.first, prev); updateMoves(); } };
 
 function makeGuess() {
   if (!game.active) return;
@@ -808,8 +883,8 @@ if (/^[A-Z2-9]{5}$/.test(hashCode)) {
 const slim = f => ({
   id: f.id, geometry: f.geometry,
   assets: {sd: {href: f.assets.sd.href}, ...(f.assets.hd ? {hd: {href: f.assets.hd.href}} : {})},
-  properties: {'pers:interior_orientation': f.properties?.['pers:interior_orientation'], 'geovisio:producer': f.properties?.['geovisio:producer']},
-  links: (f.links || []).filter(l => l.rel === 'prev' || l.rel === 'next').map(l => ({rel: l.rel, href: l.href})),
+  properties: {'pers:interior_orientation': f.properties?.['pers:interior_orientation'], 'geovisio:producer': f.properties?.['geovisio:producer'], 'view:azimuth': f.properties?.['view:azimuth']},
+  links: (f.links || []).filter(l => l.rel === 'prev' || l.rel === 'next').map(l => ({rel: l.rel, href: l.href, ...(l.geometry ? {geometry: l.geometry} : {})})),
 });
 const okHref = h => typeof h === 'string' && h.startsWith('https://');
 const okFeature = f => okHref(f?.assets?.sd?.href) && (!f.assets.hd || okHref(f.assets.hd.href)) && f.geometry?.type === 'Point' && f.geometry.coordinates?.length >= 2 && f.geometry.coordinates.every(Number.isFinite);
@@ -935,7 +1010,7 @@ function onMsg(d) {
       mp.them = name(d.name);
       mp.s = d.s || {};
       applySettings(mp.s);
-      lobby({role: `Yhdistetty peliin ${mp.code}`, title: `${mp.them} vastaan`, status: `Odotetaan, että ${mp.them} aloittaa ottelun…`, settings: {mode: game.modeKey, rounds: game.roundsN, time: game.timeLimit, move: game.canMove}});
+      lobby({role: `Yhdistetty peliin ${mp.code}`, title: `${mp.them} vastaan`, status: `Odotetaan, että ${mp.them} aloittaa ottelun…`, settings: {mode: game.modeKey, rounds: game.roundsN, time: game.timeLimit, move: game.canMove, pano: game.pano}});
       break;
     case 'full':
       leaveMp('Tässä pelissä on jo kaksi pelaajaa.');
